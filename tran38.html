@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>3.5 Flash 串流一步直譯（中英加強版）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;max-width:100vw;height:100%;background:#12151c;color:#e8ecf3;font-family:-apple-system,"PingFang HK","Noto Sans TC",sans-serif;overflow-x:hidden}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+
+#topbar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px 8px;background:#090b10;border-bottom:1px solid #1f2533;width:100%}
+#topbar button{background:#1f2736;color:#d6deee;border:1px solid #2e384d;border-radius:8px;padding:6px 9px;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+#topbar button.okbtn{border-color:#266d48;color:#7dffb2}
+#topbar button.warnbtn{border-color:#e67e22;background:#4a280a;color:#ffd28a}
+#topbar button.onbtn{background:#1d4d38;border-color:#3ddc84;color:#9dffb8}
+#topbar button.kbModeBtn{background:#2b3d63;border-color:#4c7dff;color:#b8d4ff}
+#topbar .sp{flex:1}
+
+#apiPanel{display:none;flex-direction:column;gap:8px;padding:10px;background:#0e1118;border-bottom:2px solid #2b6cff;width:100%}
+#apiPanel.open{display:flex}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%}
+#apiPanel select,#apiPanel input{min-width:0;background:#1d222d;border:1px solid #2c3342;color:#e8ecf3;border-radius:8px;padding:8px;font-size:17px}
+#apiPanel input#key{flex:1;min-width:120px}
+#apiPanel input.mInp{flex:1;min-width:120px}
+#apiPanel button{background:#2b6cff;color:#fff;border:0;border-radius:8px;padding:8px 11px;font-size:17px;font-weight:700;white-space:nowrap;cursor:pointer}
+#impBtn{width:100%;background:#7c4dff !important;padding:10px !important;font-size:19px !important}
+.mlbl{font-size:16px;color:#8a93a6;white-space:nowrap}
+
+.half{flex:1;min-height:0;min-width:0;width:100%;display:flex;flex-direction:column}
+.hdr{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;font-size:17px;font-weight:700;gap:6px;width:100%;min-width:0}
+.hdr span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#topH .hdr{background:#16345f}
+#botH .hdr{background:#5a2a16}
+.badge{font-size:14px;font-weight:600;padding:2px 7px;border-radius:10px;background:rgba(0,0,0,.42);color:#cfe2ff;white-space:nowrap;flex-shrink:0}
+
+.body{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 10px;font-size:24px;line-height:1.4;width:100%;min-width:0}
+.card{background:#1b202b;border-radius:10px;padding:9px 11px;margin-bottom:8px;width:100%;min-width:0;word-break:break-word}
+.card.streaming{border:2px solid #3ddc84}
+.en{color:#9fd0ff;font-size:28px;font-weight:700;line-height:1.35;word-break:break-word}
+.zh{color:#ffe08a;font-size:28px;font-weight:700;line-height:1.35;word-break:break-word}
+.lbl{font-size:15px;color:#8a93a6;margin:4px 0 2px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px}
+.rep{background:#223a2c;border-radius:10px;padding:8px 10px;margin-bottom:7px;cursor:pointer;word-break:break-word}
+.rep:active{opacity:.75}
+.rep b{color:#9dffb8;font-weight:700;display:block;font-size:24px;line-height:1.3}
+.rep small{display:block;color:#c5d1c7;margin-top:3px;font-size:20px;line-height:1.3}
+.hist{font-size:18px;color:#b8c0d0;border-top:1px solid #2c3342;padding:6px 0;line-height:1.35;word-break:break-word}
+.hist span{color:#8b96ad}
+.msg{color:#8a93a6;font-size:20px;line-height:1.4}
+.err{color:#ff7b7b;word-break:break-all;margin-bottom:6px;font-size:17px}
+.ok{color:#7bffb2;word-break:break-all;margin-bottom:6px;font-size:17px}
+
+#mid{display:flex;flex-direction:column;gap:7px;padding:7px 8px;background:#090b10;border-top:2px solid #000;border-bottom:2px solid #000;width:100%;min-width:0}
+.statusRow{display:flex;align-items:center;gap:6px;font-size:16px;min-height:24px;width:100%;min-width:0}
+.dot{width:12px;height:12px;border-radius:50%;background:#555;flex-shrink:0}
+.dot.listen{background:#3ddc84;animation:b 1.1s infinite}
+.dot.voice{background:#ff3b3b;animation:b .45s infinite}
+.dot.kb{background:#4c7dff;animation:b .9s infinite}
+@keyframes b{50%{opacity:.25}}
+#stTxt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dbe4f5;font-weight:700}
+.volMeter{width:54px;height:10px;background:#1d222d;border-radius:6px;overflow:hidden;flex-shrink:0}
+.volMeter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ddc84,#ffd23f,#ff5a5a);transition:width 40ms linear}
+
+.cycleBar{width:100%;height:6px;background:#1a202c;border-radius:4px;overflow:hidden}
+.cycleBar i{display:block;height:100%;width:0%;background:#3ddc84;transition:width 60ms linear,background .15s}
+.cycleBar i.rec{background:#ff4d4d}
+.cycleBar i.kb{background:#4c7dff}
+
+.ctrlRow{display:flex;align-items:center;gap:8px;width:100%}
+.ctrlRow button{flex:1;min-width:0;border:0;border-radius:18px;padding:10px 8px;font-size:17px;font-weight:700;color:#fff;white-space:nowrap;cursor:pointer;overflow:hidden;text-overflow:ellipsis}
+#toggleRec{background:#2bb673}
+#toggleRec.recording{background:#d9822b}
+#kbStartBtn{background:#2b6cff}
+#kbStartBtn.active{background:#d94848}
+
+.slidersGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;background:#11151f;padding:6px 8px;border-radius:10px;border:1px solid #1f2738;width:100%;min-width:0}
+.sliderItem{display:flex;flex-direction:column;gap:2px;font-size:14px;color:#b8c0d0;font-weight:700;min-width:0}
+.sliderHead{display:flex;justify-content:space-between;align-items:center;gap:4px;min-width:0}
+.sliderHead span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sliderHead span.val{color:#7dffb2;font-variant-numeric:tabular-nums;flex-shrink:0}
+.sliderItem input[type=range]{width:100%;height:22px;accent-color:#3ddc84;margin:0}
+
+#kbZone{display:none;flex-direction:column;gap:5px;background:#101829;border:1px solid #2b4a8c;border-radius:10px;padding:7px;width:100%;min-width:0}
+#kbZone.show{display:flex}
+.kbRow{display:flex;gap:6px;align-items:center;width:100%;min-width:0}
+#kbInput{flex:1;min-width:0;width:100%;background:#1b2436;color:#fff;border:1px solid #3c5ea8;border-radius:8px;padding:7px 9px;font-size:18px;line-height:1.3;resize:none;height:48px}
+#kbInput:focus{outline:2px solid #4c7dff;background:#212c42}
+#kbSendBtn{background:#2bb673;color:#fff;border:0;border-radius:8px;padding:0 12px;height:48px;font-size:17px;font-weight:700;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.kbHint{font-size:13px;color:#9bb6e8;display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;min-width:0}
+.kbHint span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kbState{color:#7dffb2;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <button id="toggleApi">📂 匯入JSON</button>
+  <button id="autoSpeakBtn">🔇 讀英:關</button>
+  <button id="showKbBtn" class="kbModeBtn">⌨️ 鍵盤:關</button>
+  <span class="sp"></span>
+  <button id="clrBtn">🗑 清除</button>
+</div>
+
+<div id="apiPanel">
+  <div class="row">
+    <button id="impBtn">📂 揀選服務帳戶 .json 檔案</button>
+    <input id="jsonFile" type="file" accept=".json,application/json,text/plain" style="display:none">
+  </div>
+  <div class="row">
+    <select id="mode">
+      <option value="sa">服務帳戶JSON</option>
+      <option value="vertex">Cloud抵免Key</option>
+      <option value="aistudio">AI Studio</option>
+    </select>
+    <input id="key" type="password" placeholder="或直接貼上 JSON / Key">
+  </div>
+  <div class="row">
+    <span class="mlbl">模型:</span>
+    <input id="mod1" class="mInp" type="text" placeholder="gemini-3.5-flash">
+    <button id="quick35" style="background:#344055">3.5-flash</button>
+    <button id="quickLite" style="background:#344055">3.5-lite</button>
+  </div>
+  <div class="row">
+    <span class="mlbl">節點:</span>
+    <select id="regionSel">
+      <option value="global">global（全模型）</option>
+      <option value="asia-east1">asia-east1（台灣）</option>
+    </select>
+    <button id="saveApi">儲存</button>
+    <button id="testApi" style="background:#2bb673">測試串流</button>
+  </div>
+</div>
+
+<!-- 上面：英文區 -->
+<div class="half" id="topH">
+  <div class="hdr">
+    <span>🇬🇧 英文區（邊譯邊出字）</span>
+    <span class="badge" id="badgeT">等待英文</span>
+  </div>
+  <div class="body" id="topB"><div class="msg">按「▶ 咪高峰錄音」或「⌨️ 開始鍵盤輪流」即開始翻譯…</div></div>
+</div>
+
+<!-- 中間：控制列 + 雙拉桿 + 鍵盤語音無間輪流區 -->
+<div id="mid">
+  <div class="statusRow">
+    <div class="dot" id="dot"></div>
+    <span id="stTxt">按下面掣開始</span>
+    <div class="volMeter"><i id="volBar"></i></div>
+  </div>
+  <div class="cycleBar"><i id="cycBar"></i></div>
+  <div class="ctrlRow">
+    <button id="toggleRec">▶ 咪高峰錄音</button>
+    <button id="kbStartBtn">⌨️ 開始鍵盤輪流</button>
+  </div>
+
+  <div class="slidersGrid">
+    <label class="sliderItem">
+      <div class="sliderHead"><span>⏱ 錄音時間</span><span class="val" id="winVal">4.0s</span></div>
+      <input id="winSec" type="range" min="1.5" max="15" step="0.5">
+    </label>
+    <label class="sliderItem">
+      <div class="sliderHead"><span>🎚 敏感度</span><span class="val" id="sensVal">8</span></div>
+      <input id="sens" type="range" min="1" max="10" step="1">
+    </label>
+  </div>
+
+  <div id="kbZone">
+    <div class="kbHint">
+      <span>講英文請切換鍵盤英文語音，停頓自動送譯</span>
+      <span id="kbState">待命</span>
+    </div>
+    <div class="kbRow">
+      <textarea id="kbInput" placeholder="請按手機鍵盤語音輸入…"></textarea>
+      <button id="kbSendBtn">即送</button>
+    </div>
+  </div>
+</div>
+
+<!-- 下面：中文區 -->
+<div class="half" id="botH">
+  <div class="hdr">
+    <span>🇭🇰 中文區（3.5 一步直譯）</span>
+    <span class="badge" id="badgeB">等待廣東話</span>
+  </div>
+  <div class="body" id="botB"><div class="msg">講香港廣東話（夾雜英文都得），一步串流譯成地道英文…</div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const keyEl=$('key'), modeEl=$('mode'), mod1El=$('mod1'), regEl=$('regionSel');
+const sensEl=$('sens'), winSecEl=$('winSec');
+const kbZone=$('kbZone'), kbInput=$('kbInput'), kbState=$('kbState');
+
+modeEl.value=localStorage.getItem('gmode')||'sa';
+keyEl.value=localStorage.getItem('gkey')||'';
+mod1El.value=localStorage.getItem('gmod_stream')||'gemini-3.5-flash';
+regEl.value=localStorage.getItem('gregion')||'global';
+
+const savedWin=localStorage.getItem('gwinsec');
+winSecEl.value=savedWin!==null?savedWin:'4.0';
+$('winVal').textContent=parseFloat(winSecEl.value).toFixed(1)+'s';
+
+const savedSens=localStorage.getItem('gsens');
+sensEl.value=savedSens!==null?savedSens:'8';
+$('sensVal').textContent=sensEl.value;
+
+let autoSpeak=localStorage.getItem('gautospeak')==='1';
+let kbModeOpen=localStorage.getItem('gkbopen')==='1';
+let isRecording=false;
+let isKbLooping=false;
+
+function saveSliders(){
+  localStorage.setItem('gwinsec', winSecEl.value);
+  localStorage.setItem('gsens', sensEl.value);
+}
+winSecEl.oninput=()=>{
+  $('winVal').textContent=parseFloat(winSecEl.value).toFixed(1)+'s';
+  saveSliders();
+};
+sensEl.oninput=()=>{
+  $('sensVal').textContent=sensEl.value;
+  saveSliders();
+};
+window.addEventListener('beforeunload', saveSliders);
+window.addEventListener('pagehide', saveSliders);
+
+function getWindowSec(){ return parseFloat(winSecEl.value)||4.0; }
+function getSilEndSec(){
+  const s=Number(sensEl.value)||8;
+  return Math.max(0.45, Math.min(1.8, 1.95 - s*0.15));
+}
+function getBaseTH(){
+  const s=Number(sensEl.value)||8;
+  return 0.0025*Math.pow(10,(10-s)/9);
+}
+
+function syncTopUI(){
+  const hasKey=!!keyEl.value.trim();
+  $('toggleApi').textContent=hasKey?'⚙️ JSON已設':'📂 匯入JSON';
+  $('toggleApi').classList.toggle('okbtn',hasKey);
+  $('toggleApi').classList.toggle('warnbtn',!hasKey);
+  $('autoSpeakBtn').textContent=autoSpeak?'🔊 讀英:開':'🔇 讀英:關';
+  $('autoSpeakBtn').classList.toggle('onbtn',autoSpeak);
+  $('showKbBtn').textContent=kbModeOpen?'⌨️ 鍵盤:開':'⌨️ 鍵盤:關';
+  $('showKbBtn').classList.toggle('onbtn',kbModeOpen);
+  kbZone.classList.toggle('show', kbModeOpen);
+}
+syncTopUI();
+if(!keyEl.value.trim())$('apiPanel').classList.add('open');
+
+$('toggleApi').onclick=()=>$('apiPanel').classList.toggle('open');
+$('quick35').onclick=()=>{mod1El.value='gemini-3.5-flash';localStorage.setItem('gmod_stream',mod1El.value);};
+$('quickLite').onclick=()=>{mod1El.value='gemini-3.5-flash-lite';localStorage.setItem('gmod_stream',mod1El.value);};
+$('autoSpeakBtn').onclick=()=>{
+  autoSpeak=!autoSpeak;
+  localStorage.setItem('gautospeak',autoSpeak?'1':'0');
+  syncTopUI();
+};
+$('showKbBtn').onclick=()=>{
+  kbModeOpen=!kbModeOpen;
+  localStorage.setItem('gkbopen',kbModeOpen?'1':'0');
+  syncTopUI();
+  if(!kbModeOpen && isKbLooping) stopKbLoop();
+};
+
+$('clrBtn').onclick=()=>{
+  $('topB').innerHTML='<div class="msg">已清除紀錄</div>';
+  $('botB').innerHTML='<div class="msg">已清除紀錄</div>';
+  $('badgeT').textContent='等待英文';
+  $('badgeB').textContent='等待廣東話';
+  hist.length=0;
+};
+
+/* --- API 與 OAuth --- */
+let cachedToken='', cachedExp=0, cachedEmail='';
+modeEl.onchange=()=>{localStorage.setItem('gmode',modeEl.value);cachedToken='';cachedExp=0;};
+regEl.onchange=()=>{localStorage.setItem('gregion',regEl.value);};
+$('impBtn').onclick=()=>$('jsonFile').click();
+$('jsonFile').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];
+  e.target.value='';
+  if(!f)return;
+  try{
+    const txt=(await f.text()).replace(/^\uFEFF/,'').trim();
+    const sa=parseSA(txt);
+    const compact=JSON.stringify(sa);
+    modeEl.value='sa';keyEl.value=compact;
+    localStorage.setItem('gmode','sa');localStorage.setItem('gkey',compact);
+    cachedToken='';cachedExp=0;syncTopUI();
+    showMsg('T','✅ 已匯入：'+sa.client_email,true);
+    $('testApi').click();
+  }catch(err){showMsg('T','❌ 匯入失敗：'+err.message,false)}
+};
+
+$('saveApi').onclick=()=>{
+  localStorage.setItem('gmode',modeEl.value);
+  localStorage.setItem('gkey',keyEl.value.trim());
+  localStorage.setItem('gmod_stream',mod1El.value.trim()||'gemini-3.5-flash');
+  localStorage.setItem('gregion',regEl.value);
+  cachedToken='';cachedExp=0;keyEl.blur();syncTopUI();
+  showMsg('T','✅ 已儲存設定',true);
+};
+
+const b64u=buf=>{
+  let s='',u=new Uint8Array(buf);
+  for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+};
+const strB64u=s=>b64u(new TextEncoder().encode(s));
+
+function parseSA(rawJson){
+  const clean=String(rawJson||'').replace(/^\uFEFF/,'').trim();
+  if(/^(AQ\.|AIza)/.test(clean))throw new Error('框內係 API Key（非 JSON），請按「📂 揀選服務帳戶 .json 檔案」');
+  const s=clean.indexOf('{'), e=clean.lastIndexOf('}');
+  const body=(s>=0&&e>s)?clean.slice(s,e+1).replace(/[“”]/g,'"'):clean;
+  let sa;
+  try{sa=JSON.parse(body)}catch(_){throw new Error('JSON 格式無效')}
+  if(!sa.client_email||!sa.private_key)throw new Error('JSON 缺少 client_email 或 private_key');
+  return sa;
+}
+
+async function getAccessToken(rawJson){
+  const sa=parseSA(rawJson);
+  const now=Math.floor(Date.now()/1000);
+  if(cachedToken&&cachedEmail===sa.client_email&&now<cachedExp-120){
+    return {token:cachedToken,project:sa.project_id};
+  }
+  const pem=sa.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s+/g,'');
+  const bin=atob(pem),der=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)der[i]=bin.charCodeAt(i);
+  const cryptoKey=await crypto.subtle.importKey('pkcs8',der.buffer,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+  const hdr=strB64u(JSON.stringify({alg:'RS256',typ:'JWT'}));
+  const pay=strB64u(JSON.stringify({
+    iss:sa.client_email,sub:sa.client_email,
+    aud:sa.token_uri||'https://oauth2.googleapis.com/token',
+    iat:now,exp:now+3600,scope:'https://www.googleapis.com/auth/cloud-platform'
+  }));
+  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',cryptoKey,new TextEncoder().encode(hdr+'.'+pay));
+  const jwt=hdr+'.'+pay+'.'+b64u(sig);
+  const r=await fetch(sa.token_uri||'https://oauth2.googleapis.com/token',{
+    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion='+encodeURIComponent(jwt)
+  });
+  const j=await r.json();
+  if(!r.ok)throw new Error('OAuth 失敗：'+(j.error_description||j.error||r.status));
+  cachedToken=j.access_token;cachedExp=now+(j.expires_in||3600);cachedEmail=sa.client_email;
+  return {token:cachedToken,project:sa.project_id};
+}
+
+function getThinkingConfig(model){
+  const m=(model||'').toLowerCase();
+  if(m.includes('gemini-3')){
+    if(m.includes('3.7')||m.includes('3.8'))return {thinkingLevel:'LOW'};
+    return {thinkingLevel:'MINIMAL'};
+  }
+  return null;
+}
+
+/* --- 核心：SSE 串流請求 --- */
+async function streamGemini(model,bodyObj,onChunkText,timeoutMs=11000){
+  const k=keyEl.value.trim();
+  if(!k)throw new Error('未設定 JSON / Key');
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
+  try{
+    let url='', headers={'Content-Type':'application/json'};
+    if(modeEl.value==='sa'){
+      const {token,project}=await getAccessToken(k);
+      const reg=regEl.value||'global';
+      const host=reg==='global'?'aiplatform.googleapis.com':`${reg}-aiplatform.googleapis.com`;
+      url=`https://${host}/v1/projects/${project}/locations/${reg}/publishers/google/models/${model}:streamGenerateContent?alt=sse`;
+      headers['Authorization']='Bearer '+token;
+    }else if(modeEl.value==='vertex'){
+      url=`https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:streamGenerateContent?alt=sse`;
+      headers['x-goog-api-key']=k;
+    }else{
+      url=`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`;
+      headers['x-goog-api-key']=k;
+    }
+
+    let r=await fetch(url,{method:'POST',signal:ctrl.signal,headers,body:JSON.stringify(bodyObj)});
+    if(!r.ok&&r.status===404&&modeEl.value==='sa'&&regEl.value!=='global'){
+      const {token,project}=await getAccessToken(k);
+      url=`https://aiplatform.googleapis.com/v1/projects/${project}/locations/global/publishers/google/models/${model}:streamGenerateContent?alt=sse`;
+      r=await fetch(url,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(bodyObj)});
+    }
+    if(!r.ok){
+      const errTxt=await r.text();
+      throw new Error(r.status+' | '+errTxt.slice(0,180));
+    }
+
+    const reader=r.body.getReader();
+    const dec=new TextDecoder('utf-8');
+    let buf='', fullText='';
+
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n');
+      buf=lines.pop()||'';
+      for(const line of lines){
+        const s=line.trim();
+        if(!s.startsWith('data:'))continue;
+        const jsonStr=s.slice(5).trim();
+        if(!jsonStr||jsonStr==='[DONE]')continue;
+        try{
+          const obj=JSON.parse(jsonStr);
+          const part=obj.candidates&&obj.candidates[0]&&obj.candidates[0].content&&obj.candidates[0].content.parts
+            ? obj.candidates[0].content.parts.map(p=>p.text||'').join('') : '';
+          if(part){
+            fullText+=part;
+            onChunkText(fullText);
+          }
+        }catch(_){}
+      }
+    }
+    return fullText;
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
+$('testApi').onclick=async()=>{
+  const m=mod1El.value.trim()||'gemini-3.5-flash';
+  try{
+    const cfg={maxOutputTokens:24};const tc=getThinkingConfig(m);if(tc)cfg.thinkingConfig=tc;
+    const t0=performance.now();
+    let firstMs=0;
+    await streamGemini(m,{contents:[{role:'user',parts:[{text:'Reply: OK'}]}],generationConfig:cfg},()=>{
+      if(!firstMs)firstMs=Math.round(performance.now()-t0);
+    },6500);
+    showMsg('T',`✅ ${m} 串流成功（首字 ${firstMs}ms / 完成 ${Math.round(performance.now()-t0)}ms）`,true);
+    $('apiPanel').classList.remove('open');
+  }catch(e){
+    showMsg('T',`❌ 測試失敗：${e.message}`,false);
+  }
+};
+
+/* --- 模式一：手機鍵盤語音輸入 無間輪流監聽 --- */
+let kbTickTimer=null, kbCycleStart=0, kbLastEdit=0, kbLastText='';
+
+function startKbLoop(){
+  if(!keyEl.value.trim()){
+    $('apiPanel').classList.add('open');
+    $('stTxt').textContent='⚠️ 請先匯入 JSON / Key';
+    return;
+  }
+  if(isRecording) stopAudio();
+  kbModeOpen=true;
+  localStorage.setItem('gkbopen','1');
+  syncTopUI();
+
+  isKbLooping=true;
+  kbCycleStart=performance.now();
+  kbLastEdit=0;
+  kbLastText='';
+  kbInput.value='';
+  kbInput.focus();
+
+  $('kbStartBtn').textContent='⏹ 停鍵盤輪流';
+  $('kbStartBtn').classList.add('active');
+  $('dot').className='dot kb';
+  $('cycBar').className='kb';
+  kbState.textContent='輪流監聽中';
+  $('stTxt').textContent=`⌨️ 鍵盤語音輪流中（${getWindowSec().toFixed(1)}s）`;
+
+  clearInterval(kbTickTimer);
+  kbTickTimer=setInterval(onKbTick, 80);
+  lockScreen();
+}
+
+function stopKbLoop(){
+  isKbLooping=false;
+  clearInterval(kbTickTimer);
+  kbTickTimer=null;
+  $('kbStartBtn').textContent='⌨️ 開始鍵盤輪流';
+  $('kbStartBtn').classList.remove('active');
+  $('dot').className='dot';
+  $('cycBar').className='';
+  $('cycBar').style.width='0%';
+  kbState.textContent='已暫停';
+  $('stTxt').textContent='⏸ 鍵盤輪流已停止';
+}
+
+$('kbStartBtn').onclick=()=>{
+  if(isKbLooping) stopKbLoop();
+  else startKbLoop();
+};
+
+function markKbEdit(){
+  if(isKbLooping){
+    const now=performance.now();
+    if(kbInput.value !== kbLastText){
+      kbLastText=kbInput.value;
+      kbLastEdit=now;
+    }
+  }
+}
+kbInput.addEventListener('input', markKbEdit);
+kbInput.addEventListener('compositionend', markKbEdit);
+
+$('kbSendBtn').onclick=()=>{ flushKbText(true); };
+
+function onKbTick(){
+  if(!isKbLooping)return;
+  const now=performance.now();
+  const winMs=getWindowSec()*1000;
+  const silMs=getSilEndSec()*1000;
+  const curTxt=kbInput.value.trim();
+
+  if(curTxt !== kbLastText.trim()){
+    kbLastText=kbInput.value;
+    kbLastEdit=now;
+  }
+
+  const elapsed=now-kbCycleStart;
+  $('cycBar').style.width=Math.min(100, (elapsed/winMs)*100)+'%';
+
+  if(ttsBusy){ kbState.textContent='朗讀中…'; return; }
+
+  const rem=Math.max(0, (winMs-elapsed)/1000).toFixed(1);
+  if(curTxt){
+    const idleMs = kbLastEdit ? (now-kbLastEdit) : 0;
+    const idleRem = Math.max(0, (silMs-idleMs)/1000).toFixed(1);
+    kbState.textContent=`${idleRem}s無新字即送`;
+    $('stTxt').textContent=`⌨️ 收字中（停頓${idleRem}s / 剩${rem}s）`;
+    if(idleMs >= silMs || elapsed >= winMs){
+      flushKbText(false);
+    }
+  }else{
+    kbState.textContent=`等語音（${rem}s）`;
+    $('stTxt').textContent=`⌨️ 鍵盤待命（剩${rem}s）${inFlight?' · 譯緊':''}`;
+    if(elapsed >= winMs){ kbCycleStart=now; }
+  }
+}
+
+function flushKbText(manual){
+  const txt=kbInput.value.trim();
+  kbInput.value='';
+  kbLastText='';
+  kbLastEdit=0;
+  kbCycleStart=performance.now();
+  if(isKbLooping){
+    setTimeout(()=>{ try{kbInput.focus();}catch(_){} }, 20);
+  }
+  if(!txt)return;
+  inFlight++;
+  chain=chain.then(()=>processStreamText(txt)).catch(()=>{}).finally(()=>{inFlight=Math.max(0,inFlight-1);});
+}
+
+/* --- 模式二：Web Audio 咪高峰無間輪流錄音 --- */
+const MAX_SEG = 15.0;
+const MIN_VOICE = 0.18;
+
+let ctx=null, proc=null, micStream=null, micSrc=null, micMute=null, wakeLock=null;
+let ttsBusy=false, ttsTimer=null;
+let floor=0.004, cycleNum=1, cycleElapsed=0;
+let hasVoice=false, loudStreak=0, chunks=[], preRoll=[], voicedDur=0, silentDur=0, segDur=0, tailSilent=0;
+let inFlight=0;
+const hist=[];
+let chain=Promise.resolve();
+
+async function lockScreen(){
+  try{
+    if('wakeLock' in navigator&&!wakeLock){
+      wakeLock=await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release',()=>{wakeLock=null});
+    }
+  }catch(_){}
+}
+
+function stopAudio(){
+  isRecording=false;
+  try{if(proc){proc.onaudioprocess=null;proc.disconnect();}}catch(_){}
+  try{if(micSrc)micSrc.disconnect();}catch(_){}
+  try{if(micMute)micMute.disconnect();}catch(_){}
+  try{if(micStream)micStream.getTracks().forEach(t=>t.stop());}catch(_){}
+  try{if(ctx&&ctx.state!=='closed')ctx.close();}catch(_){}
+  proc=null;micSrc=null;micMute=null;micStream=null;ctx=null;
+  $('toggleRec').textContent='▶ 咪高峰錄音';
+  $('toggleRec').classList.remove('recording');
+  if(!isKbLooping){
+    $('dot').className='dot';
+    $('volBar').style.width='0%';
+    $('cycBar').style.width='0%';
+  }
+}
+
+function resetCycle(keepNum){
+  hasVoice=false;loudStreak=0;chunks=[];preRoll=[];
+  voicedDur=0;silentDur=0;segDur=0;tailSilent=0;
+  cycleElapsed=0;
+  if(!keepNum)cycleNum++;
+  $('cycBar').classList.remove('rec');
+  $('cycBar').style.width='0%';
+}
+
+async function startAudioFromClick(){
+  if(!keyEl.value.trim()){
+    $('apiPanel').classList.add('open');
+    $('stTxt').textContent='⚠️ 請先匯入 JSON / Key';
+    return;
+  }
+  if(isKbLooping) stopKbLoop();
+  stopAudio();
+  $('stTxt').textContent='正在啟動咪高峰…';
+  try{
+    const newCtx=new (window.AudioContext||window.webkitAudioContext)();
+    newCtx.resume().catch(()=>{});
+    // 關閉 echoCancellation 以免削走廣東話氣音同尾音
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}
+    });
+    await Promise.race([newCtx.resume(),new Promise(r=>setTimeout(r,500))]);
+
+    ctx=newCtx;
+    micStream=stream;
+    const track=micStream.getAudioTracks()[0];
+    if(track)track.onended=()=>{if(isRecording){stopAudio();$('stTxt').textContent='⚠️ 咪高峰中斷，請再按開始';}};
+
+    micSrc=ctx.createMediaStreamSource(micStream);
+    proc=ctx.createScriptProcessor(2048,1,1);
+    micMute=ctx.createGain();micMute.gain.value=0;
+    micSrc.connect(proc);proc.connect(micMute);micMute.connect(ctx.destination);
+
+    floor=0.004;cycleNum=1;
+    resetCycle(true);
+    isRecording=true;
+    $('toggleRec').textContent='⏸ 暫停咪高峰';
+    $('toggleRec').classList.add('recording');
+    $('dot').className='dot listen';
+    $('stTxt').textContent=`🟢 串流監聽（剩 ${getWindowSec().toFixed(1)}s）`;
+    proc.onaudioprocess=onAudio;
+    lockScreen();
+  }catch(err){
+    stopAudio();
+    const msg=(err&&err.name?err.name+': ':'')+(err&&err.message?err.message:'無法開啟咪高峰');
+    $('stTxt').textContent='❌ '+msg;
+    showMsg('T','❌ 無法啟動錄音：'+msg,false);
+  }
+}
+
+$('toggleRec').onclick=()=>{
+  if(isRecording){
+    speechSynthesis.cancel();
+    clearTTS();
+    stopAudio();
+    $('stTxt').textContent='⏸ 已暫停（唔會扣錢）';
+  }else{
+    startAudioFromClick();
+  }
+};
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'){
+    if(isRecording){
+      lockScreen();
+      if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});
+    }else if(isKbLooping){
+      lockScreen();
+      kbCycleStart=performance.now();
+    }
+  }
+});
+
+function onAudio(e){
+  if(!isRecording||!ctx)return;
+  const d=new Float32Array(e.inputBuffer.getChannelData(0));
+  const dur=d.length/ctx.sampleRate;
+  let s=0;for(let i=0;i<d.length;i++)s+=d[i]*d[i];
+  const rms=Math.sqrt(s/d.length);
+  $('volBar').style.width=Math.min(100,Math.sqrt(rms)*160)+'%';
+
+  if(ttsBusy){
+    $('dot').className='dot';
+    $('stTxt').textContent='🔊 朗讀中（暫停收音）…';
+    return;
+  }
+
+  const winSec=getWindowSec();
+  const silEnd=getSilEndSec();
+  const baseTH=getBaseTH();
+  const thr=Math.max(baseTH,Math.min(baseTH*2.4,floor*1.75));
+  const loud=hasVoice?rms>thr*0.60:rms>thr;
+
+  if(!hasVoice){
+    if(!loud)floor=floor*0.96+rms*0.04;
+    preRoll.push(d);
+    if(preRoll.length>12)preRoll.shift();
+    cycleElapsed+=dur;
+
+    if(loud){
+      loudStreak++;
+      if(loudStreak>=2||rms>thr*1.3){
+        hasVoice=true;
+        chunks=preRoll.slice();
+        voicedDur=dur;silentDur=0;tailSilent=0;
+        segDur=chunks.length*dur;
+        $('cycBar').classList.add('rec');
+      }
+    }else{
+      loudStreak=0;
+    }
+
+    if(!hasVoice){
+      if(cycleElapsed>=winSec){
+        resetCycle(false);
+        $('dot').className='dot listen';
+        $('stTxt').textContent=`🟢 重計（第${cycleNum}輪）${inFlight?' · 譯緊':''}`;
+      }else{
+        const rem=Math.max(0,winSec-cycleElapsed).toFixed(1);
+        $('dot').className='dot listen';
+        $('cycBar').style.width=(cycleElapsed/winSec*100)+'%';
+        $('stTxt').textContent=`🟢 監聽（剩 ${rem}s）${inFlight?' · 譯緊':''}`;
+      }
+    }
+  }else{
+    chunks.push(d);
+    segDur+=dur;
+    if(loud){voicedDur+=dur;silentDur=0;tailSilent=0;}
+    else{silentDur+=dur;tailSilent++;}
+    $('dot').className='dot voice';
+    $('cycBar').style.width=Math.min(100,(segDur/Math.max(winSec,MAX_SEG))*100)+'%';
+    $('stTxt').textContent=`🔴 收音 ${segDur.toFixed(1)}s / 停 ${silentDur.toFixed(1)}s`;
+
+    if(silentDur>=silEnd||segDur>=Math.max(winSec,MAX_SEG))finishSegment();
+  }
+}
+
+function finishSegment(){
+  const trim=Math.max(0,tailSilent-2);
+  const c=trim>0?chunks.slice(0,chunks.length-trim):chunks.slice();
+  const v=voicedDur, sr=ctx.sampleRate;
+  resetCycle(false);
+  if(v<MIN_VOICE||!c.length)return;
+  const wav=toWavNormalized(c,sr);
+  inFlight++;
+  chain=chain.then(()=>processStreamAudio(wav)).catch(()=>{}).finally(()=>{inFlight=Math.max(0,inFlight-1);});
+}
+
+function toWavNormalized(arr,sr){
+  let n=0;arr.forEach(a=>n+=a.length);
+  const all=new Float32Array(n);let o=0;arr.forEach(a=>{all.set(a,o);o+=a.length});
+  let peak=0;
+  for(let i=0;i<n;i++){const v=Math.abs(all[i]);if(v>peak)peak=v;}
+  const gain=peak>0.002?Math.min(6.0,0.82/peak):1.0;
+
+  const r=sr/16000,m=Math.floor(n/r),pcm=new Int16Array(m);
+  for(let i=0;i<m;i++){
+    const a=Math.floor(i*r),b=Math.min(n,Math.floor((i+1)*r));
+    let t=0;for(let j=a;j<b;j++)t+=all[j]*gain;
+    const x=Math.max(-1,Math.min(1,t/Math.max(1,b-a)));
+    pcm[i]=x<0?x*0x8000:x*0x7fff;
+  }
+  const buf=new ArrayBuffer(44+m*2),dv=new DataView(buf);
+  const w=(p,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(p+i,s.charCodeAt(i))};
+  w(0,'RIFF');dv.setUint32(4,36+m*2,true);w(8,'WAVE');w(12,'fmt ');
+  dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);
+  w(36,'data');dv.setUint32(40,m*2,true);
+  new Int16Array(buf,44).set(pcm);
+  let bin='';const u=new Uint8Array(buf);
+  for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
+  return btoa(bin);
+}
+
+/* --- 放寬行標籤解析，兼容額外空格、星號或中文冒號 --- */
+function parseTaggedStream(txt){
+  const res={lang:'',zh:'',en:'',replies:[]};
+  const lines=String(txt||'').split(/\r?\n/);
+  for(const raw of lines){
+    const l=raw.replace(/^\s*[-*•]\s*/,'').replace(/\*\*/g,'').trim();
+    if(/^LANG\s*[:：]/i.test(l))res.lang=l.replace(/^LANG\s*[:：]/i,'').trim().toLowerCase();
+    else if(/^ZH\s*[:：]/i.test(l))res.zh=l.replace(/^ZH\s*[:：]/i,'').trim();
+    else if(/^EN\s*[:：]/i.test(l))res.en=l.replace(/^EN\s*[:：]/i,'').trim();
+    else if(/^R[1-3]\s*[:：]/i.test(l)){
+      const body=l.replace(/^R[1-3]\s*[:：]/i,'').trim();
+      const [en,zh]=body.split('|');
+      if(en&&en.trim())res.replies.push({en:en.trim(),zh:(zh||'').trim()});
+    }
+  }
+  return res;
+}
+
+async function processStreamText(userText){
+  const m=mod1El.value.trim()||'gemini-3.5-flash';
+  const t0=performance.now();
+  let firstMs=0;
+
+  const prompt=`Hong Kong Cantonese <-> English live interpreter.
+Analyze the following transcribed text from phone keyboard voice input:
+"${userText}"
+
+Output ONLY these tagged lines (no markdown, no extra text):
+If empty or meaningless noise:
+LANG: none
+
+If text is mainly Hong Kong Cantonese / Chinese (including mixed English loanwords):
+LANG: zh
+EN: <natural spoken English translation>
+ZH: <natural Hong Kong Cantonese in Traditional Chinese keeping 嘅,咗,冇,喺,咁,點解,唔該,喎,啦. Do NOT convert to Mandarin>
+
+If text is mainly English:
+LANG: en
+ZH: <natural colloquial Hong Kong Cantonese translation in Traditional Chinese>
+EN: <the English text cleaned up>
+R1: <short English reply 1> | <廣東話意思>
+R2: <short English reply 2> | <廣東話意思>
+R3: <short English reply 3> | <廣東話意思>`;
+
+  const genCfg={temperature:0.15,maxOutputTokens:360};
+  const tc=getThinkingConfig(m);
+  if(tc)genCfg.thinkingConfig=tc;
+
+  try{
+    const finalTxt=await streamGemini(m,{
+      contents:[{role:'user',parts:[{text:prompt}]}],
+      generationConfig:genCfg
+    },(partial)=>{
+      if(!firstMs)firstMs=Math.round(performance.now()-t0);
+      const p=parseTaggedStream(partial);
+      if(p.lang==='none')return;
+      if(p.lang==='en'&&(p.zh||p.en)){
+        renderEnglishBox(p.en||userText,p.zh||'翻譯中…',p.replies,`鍵盤 · ${m} · ${firstMs}ms`,Math.round(performance.now()-t0),true);
+      }else if(p.lang==='zh'&&(p.en||p.zh)){
+        renderChineseBox(p.zh||userText,p.en||'翻譯中…',`鍵盤 · ${m} · ${firstMs}ms`,Math.round(performance.now()-t0),true);
+      }
+    },11000);
+
+    const o=parseTaggedStream(finalTxt);
+    const totalMs=Math.round(performance.now()-t0);
+    if(o.lang==='none')return;
+    const tag=`鍵盤 · ${firstMs}/${totalMs}ms`;
+
+    if(o.lang==='en'||(!o.lang&&/^[A-Za-z0-9\s.,?!'"]+$/.test(userText))){
+      const orig=o.en||userText;
+      renderEnglishBox(orig,o.zh||finalTxt,o.replies,tag,totalMs,false);
+      pushHist('英文(鍵盤)',orig,o.zh||finalTxt);
+    }else if(o.lang==='zh'||o.zh||o.en){
+      const orig=o.zh||userText;
+      renderChineseBox(orig,o.en||finalTxt,tag,totalMs,false);
+      pushHist('廣東話(鍵盤)',orig,o.en||finalTxt);
+      if(autoSpeak&&o.en)say(o.en,'en-US');
+    }
+  }catch(e){
+    showMsg('T','串流錯誤：'+e.message,false);
+  }
+}
+
+async function processStreamAudio(wavB64){
+  const m=mod1El.value.trim()||'gemini-3.5-flash';
+  const t0=performance.now();
+  let firstMs=0;
+
+  const prompt=`Hong Kong Cantonese <-> English live interpreter.
+Listen carefully to the audio. Output ONLY these tagged lines (no markdown, no extra text):
+If pure noise or silence:
+LANG: none
+
+If speaker speaks Hong Kong Cantonese / Chinese (including HK Cantonese mixed with English loanwords):
+LANG: zh
+EN: <natural spoken English translation>
+ZH: <exact Hong Kong Cantonese heard in Traditional Chinese spoken Cantonese, keeping 嘅,咗,冇,喺,咁,點解,唔該,喎,啦. Do NOT write Mandarin or formal written Chinese>
+
+If speaker speaks English:
+LANG: en
+ZH: <natural colloquial Hong Kong Cantonese translation in Traditional Chinese>
+EN: <exact English heard>
+R1: <short English reply 1> | <廣東話意思>
+R2: <short English reply 2> | <廣東話意思>
+R3: <short English reply 3> | <廣東話意思>`;
+
+  const genCfg={temperature:0.15,maxOutputTokens:360};
+  const tc=getThinkingConfig(m);
+  if(tc)genCfg.thinkingConfig=tc;
+
+  try{
+    const finalTxt=await streamGemini(m,{
+      contents:[{role:'user',parts:[{text:prompt},{inlineData:{mimeType:'audio/wav',data:wavB64}}]}],
+      generationConfig:genCfg
+    },(partial)=>{
+      if(!firstMs)firstMs=Math.round(performance.now()-t0);
+      const p=parseTaggedStream(partial);
+      if(p.lang==='none')return;
+      if(p.lang==='en'&&(p.zh||p.en)){
+        renderEnglishBox(p.en||'…',p.zh||'翻譯中…',p.replies,`${m} · ${firstMs}ms`,Math.round(performance.now()-t0),true);
+      }else if(p.lang==='zh'&&(p.en||p.zh)){
+        renderChineseBox(p.zh||'…',p.en||'翻譯中…',`${m} · ${firstMs}ms`,Math.round(performance.now()-t0),true);
+      }
+    },11000);
+
+    const o=parseTaggedStream(finalTxt);
+    const totalMs=Math.round(performance.now()-t0);
+    if(o.lang==='none')return;
+    const tag=`${firstMs}/${totalMs}ms`;
+
+    if(o.lang==='en'&&o.en){
+      renderEnglishBox(o.en,o.zh||'',o.replies,tag,totalMs,false);
+      pushHist('英文',o.en,o.zh||'');
+    }else if(o.lang==='zh'&&o.zh){
+      renderChineseBox(o.zh,o.en||'',tag,totalMs,false);
+      pushHist('廣東話',o.zh,o.en||'');
+      if(autoSpeak&&o.en)say(o.en,'en-US');
+    }else if(finalTxt.trim()){
+      renderEnglishBox(o.en||finalTxt.trim(),o.zh||'',o.replies,tag,totalMs,false);
+    }
+  }catch(e){
+    showMsg('T','串流錯誤：'+e.message,false);
+  }
+}
+
+/* --- 畫面渲染 --- */
+const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+function pushHist(tag,orig,tr){
+  const time=new Date().toLocaleTimeString('zh-HK',{hour12:false,hour:'2-digit',minute:'2-digit'});
+  hist.unshift({tag,orig,tr,time});
+  hist.length=Math.min(hist.length,5);
+  const old=$('topB').querySelector('.histbox');
+  if(old)old.outerHTML=renderHist();
+}
+
+function renderEnglishBox(enText,zhTr,replies,engine,ms,isStreaming){
+  $('badgeT').textContent=isStreaming?`⚡ ${ms}ms`:`英文 · ${ms}ms`;
+  let h=`<div class="card ${isStreaming?'streaming':''}">
+    <div class="lbl"><span>對方（英文）</span><span>${esc(engine)}</span></div>
+    <div class="en">${esc(enText)}</div>
+    <div class="lbl"><span>廣東話翻譯</span></div>
+    <div class="zh">${esc(zhTr)}</div>
+  </div>`;
+  const reps=Array.isArray(replies)?replies:[];
+  if(reps.length){
+    h+=`<div class="lbl"><span>建議回應（點擊朗讀）</span></div>`;
+    reps.forEach((r,i)=>{
+      h+=`<div class="rep" data-i="${i}"><b>${esc(r.en)}</b><small>${esc(r.zh)}</small></div>`;
+    });
+  }
+  h+=renderHist();
+  $('topB').innerHTML=h;
+  $('topB').querySelectorAll('.rep').forEach(el=>{
+    el.onclick=()=>say(reps[el.dataset.i].en,'en-US');
+  });
+  $('topB').scrollTop=0;
+}
+
+function renderChineseBox(zhText,enTr,engine,ms,isStreaming){
+  $('badgeB').textContent=isStreaming?`⚡ ${ms}ms`:`廣東話 · ${ms}ms`;
+  $('botB').innerHTML=`<div class="card ${isStreaming?'streaming':''}">
+    <div class="lbl"><span>你講（廣東話）</span><span>${esc(engine)}</span></div>
+    <div class="zh">${esc(zhText)}</div>
+    <div class="lbl"><span>地道英文翻譯（點擊朗讀）</span></div>
+    <div class="en" id="enSpeak" style="cursor:pointer">🔊 ${esc(enTr)}</div>
+  </div>`;
+  $('enSpeak').onclick=()=>say(enTr,'en-US');
+}
+
+function renderHist(){
+  const items=hist.slice(1,4);
+  let h='<div class="histbox"><div class="lbl"><span>最近對話</span></div>';
+  if(!items.length)h+='<div class="msg">暫時沒有</div>';
+  items.forEach(x=>{
+    h+=`<div class="hist"><span>${x.time} [${esc(x.tag)}]</span><br>${esc(x.orig)}<br><span>${esc(x.tr)}</span></div>`;
+  });
+  return h+'</div>';
+}
+
+function showMsg(side,m,ok){
+  const el=document.createElement('div');el.className='msg '+(ok?'ok':'err');el.textContent=m;
+  $(side==='T'?'topB':'botB').prepend(el);
+  setTimeout(()=>el.remove(),15000);
+}
+
+function clearTTS(){
+  if(ttsTimer){clearTimeout(ttsTimer);ttsTimer=null;}
+  ttsBusy=false;
+}
+
+function say(text,lang){
+  if(!text)return;
+  speechSynthesis.cancel();
+  clearTTS();
+  ttsBusy=true;
+  resetCycle(true);
+  const done=()=>{
+    clearTimeout(ttsTimer);
+    ttsTimer=setTimeout(()=>{ttsBusy=false;ttsTimer=null;},300);
+  };
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=lang;
+  u.onend=done;u.onerror=done;u.oncancel=done;
+  ttsTimer=setTimeout(done,Math.min(12000,Math.max(2500,text.length*110)));
+  speechSynthesis.speak(u);
+}
+</script>
+</body>
+</html>
